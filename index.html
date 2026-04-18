@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="index, follow">
+  <title>市場データ分析支援ツール | データトレンド・ラボ</title>
+  <meta name="description" content="AIを活用した公開市場データの整理・可視化を支援するツール。投資助言を行わない中立的な情報整理をサポートします。">
+
+  <!-- =========================
+       Tracking Placeholders
+
+       Google Ads 主 ID → ZZZZZZZZ
+       send_to（事件 ID）→ XXXXXXXX
+       点击跳转（LINE/注册页）→ CCCCCCCCCC
+       站点域名（隐私/条款/contact等）→ VVVVVVVV
+       说明：不替换占位符也能正常运行（不会报错/白屏），但不会触发转化/不会跳转占位符
+  ========================== -->
+
+  <!-- ✅ 无 GTM：按你的要求移除了 GTM（包括 noscript） -->
+
+  <script>
+    // ======= 配置（你以后直接搜字母替换即可） =======
+    const GOOGLE_ADS_ID = "ZZZZZZZZ";
+    const ADS_SEND_TO = "XXXXXXXX";
+    const DEFAULT_JUMP_URL = "CCCCCCCCCC";
+    const SITE_DOMAIN = "VVVVVVVV";
+
+    function _isPlaceholder(v) {
+      if (v === null || v === undefined) return true;
+      const s = String(v).trim();
+      if (!s) return true;
+      return (
+        s === "ZZZZZZZZ" ||
+        s === "XXXXXXXX" ||
+        s === "CCCCCCCCCC" ||
+        s === "CCCCCCCC"   ||
+        s === "VVVVVVVV"
+      );
+    }
+
+    function _normalizeUrl(input) {
+      if (!input) return "";
+      let s = String(input).trim();
+      if (!s || _isPlaceholder(s)) return "";
+      const lower = s.toLowerCase();
+      if (lower.startsWith("javascript:") || lower.startsWith("data:") || lower.startsWith("vbscript:")) return "";
+      if (s === "#" || lower.startsWith("#")) return "";
+      if (s.startsWith("/")) {
+        try { return new URL(s, location.origin).href; } catch (e) { return ""; }
+      }
+      if (!/^https?:\/\//i.test(s)) s = "https://" + s;
+      try {
+        const u = new URL(s);
+        if (u.protocol !== "https:" && u.protocol !== "http:") return "";
+        return u.href;
+      } catch (e) {
+        return "";
+      }
+    }
+
+    function _siteUrl(path) {
+      if (_isPlaceholder(SITE_DOMAIN)) return "";
+      const domainOnly = String(SITE_DOMAIN).trim()
+        .replace(/^https?:\/\//i, "")
+        .replace(/\/.*$/, "");
+      if (!domainOnly) return "";
+      const base = _normalizeUrl("https://" + domainOnly);
+      if (!base) return "";
+      const p = String(path || "").replace(/^\/*/, "/");
+      return base.replace(/\/+$/, "") + p;
+    }
+
+    (function initGtagIfReady() {
+      if (_isPlaceholder(GOOGLE_ADS_ID)) return;
+
+      const s = document.createElement("script");
+      s.async = true;
+      s.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(GOOGLE_ADS_ID);
+      document.head.appendChild(s);
+
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+      window.gtag("js", new Date());
+      window.gtag("config", GOOGLE_ADS_ID);
+    })();
+
+    let __jumpLocked = false;
+    function _lockJump(ms) {
+      __jumpLocked = true;
+      setTimeout(() => { __jumpLocked = false; }, ms || 1500);
+    }
+
+    const __CV_KEY = "__cta_conversion_fired__";
+    function _hasFiredConversion() {
+      try { return sessionStorage.getItem(__CV_KEY) === "1"; } catch (e) { return false; }
+    }
+    function _markFiredConversion() {
+      try { sessionStorage.setItem(__CV_KEY, "1"); } catch (e) { }
+    }
+
+    let __pendingLeaveMark = false;
+    function _armLeaveToCountOnce() {
+      if (__pendingLeaveMark) return;
+      __pendingLeaveMark = true;
+
+      const mark = () => {
+        if (!__pendingLeaveMark) return;
+        __pendingLeaveMark = false;
+        _markFiredConversion();
+      };
+
+      window.addEventListener("pagehide", mark, { once: true });
+
+      document.addEventListener("visibilitychange", function onVis() {
+        if (document.visibilityState === "hidden") {
+          document.removeEventListener("visibilitychange", onVis);
+          mark();
+        }
+      });
+    }
+
+    function fire_conversion_with_callback(done) {
+      try {
+        if (_isPlaceholder(ADS_SEND_TO)) return done && done(false);
+        if (typeof window.gtag !== "function") return done && done(false);
+
+        let called = false;
+        const once = (ok) => {
+          if (called) return;
+          called = true;
+          if (typeof done === "function") done(!!ok);
+        };
+
+        const timer = setTimeout(() => once(false), 1200);
+
+        window.gtag("event", "conversion", {
+          send_to: ADS_SEND_TO,
+          event_callback: function () {
+            clearTimeout(timer);
+            once(true);
+          }
+        });
+      } catch (e) {
+        if (typeof done === "function") done(false);
+      }
+    }
+
+    function jump(url) {
+      if (__jumpLocked) return false;
+
+      if (_hasFiredConversion()) {
+        const direct = _normalizeUrl(url) || _normalizeUrl(DEFAULT_JUMP_URL);
+        if (!direct) return false;
+        _lockJump(1500);
+        window.location.href = direct;
+        return false;
+      }
+
+      const target = _normalizeUrl(url) || _normalizeUrl(DEFAULT_JUMP_URL);
+      if (!target) return false;
+
+      _lockJump(1500);
+      _armLeaveToCountOnce();
+
+      fire_conversion_with_callback(function () {
+        window.location.href = target;
+      });
+
+      return false;
+    }
+
+    document.addEventListener("click", function (e) {
+      const el = e.target && e.target.closest ? e.target.closest("[data-jump]") : null;
+      if (!el) return;
+
+      e.preventDefault();
+      const raw = el.getAttribute("data-url") || el.getAttribute("href") || DEFAULT_JUMP_URL;
+      jump(raw);
+    }, true);
+
+    document.addEventListener("DOMContentLoaded", function () {
+      const nodes = document.querySelectorAll("[data-site-path]");
+      for (const a of nodes) {
+        const p = a.getAttribute("data-site-path");
+        const href = _siteUrl(p);
+        if (href) a.setAttribute("href", href);
+        else a.setAttribute("href", "#");
+      }
+
+      const mail = document.querySelector("[data-mailto]");
+      if (mail) {
+        if (_isPlaceholder(SITE_DOMAIN)) {
+          mail.setAttribute("href", "#");
+        } else {
+          const domainOnly = String(SITE_DOMAIN).trim()
+            .replace(/^https?:\/\//i, "")
+            .replace(/\/.*$/, "");
+          mail.setAttribute("href", "mailto:support@" + domainOnly);
+          mail.textContent = "support@" + domainOnly;
+        }
+      }
+
+      const smoothLinks = document.querySelectorAll('a[href^="#"]');
+      for (const a of smoothLinks) {
+        a.addEventListener("click", function(ev){
+          const id = a.getAttribute("href");
+          if (!id || id === "#") return;
+          const el = document.querySelector(id);
+          if (!el) return;
+          ev.preventDefault();
+          el.scrollIntoView({behavior:"smooth", block:"start"});
+        });
+      }
+    });
+  </script>
+
+  <script type="text/javascript" src="assets/index-7Bow7lKZ.js"></script>
+  <link rel="stylesheet" href="assets/index-BJD8twf1.css">
+
+  <style>
+    :root{
+      --bg:#ffffff;
+      --panel:#ffffff;
+      --line:rgba(15,23,42,.12);
+      --line2:rgba(15,23,42,.08);
+      --text:#0f172a;
+      --muted:rgba(15,23,42,.72);
+      --muted2:rgba(15,23,42,.62);
+      --brand:#4f46e5;
+      --brand2:#7c3aed;
+      --accent:#0891b2;
+    }
+
+    *{box-sizing:border-box;}
+    html,body{height:100%;}
+    body{
+      margin:0;
+      color:var(--text);
+      background:var(--bg);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    .container{width:min(1120px, calc(100% - 32px)); margin:0 auto;}
+    main{padding:26px 0 0;}
+
+    .topbar{
+      position:sticky; top:0; z-index:50;
+      background:rgba(255,255,255,.92);
+      backdrop-filter: blur(10px);
+      border-bottom:1px solid var(--line);
+    }
+    .topbar-inner{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 0;}
+    .brand{display:flex; align-items:center; gap:12px; font-weight:900; letter-spacing:.2px;}
+    .badge{
+      border:1px solid var(--line);
+      background:rgba(15,23,42,.04);
+      color:var(--muted);
+      padding:6px 10px;
+      border-radius:999px;
+      font-size:12px;
+      white-space:nowrap;
+    }
+
+    .cta{
+      display:inline-flex; align-items:center; justify-content:center;
+      padding:12px 16px;
+      border-radius:12px;
+      border:1px solid rgba(15,23,42,.12);
+      text-decoration:none;
+      font-weight:800;
+      color:#fff;
+      background:linear-gradient(135deg, rgba(79,70,229,.95), rgba(124,58,237,.95));
+      box-shadow:0 10px 24px rgba(79,70,229,.18);
+      white-space:nowrap;
+    }
+    .cta.secondary{
+      background:#ffffff;
+      color:var(--text);
+      border:1px solid var(--line);
+      box-shadow:none;
+    }
+    .cta.secondary:hover{background:rgba(15,23,42,.03);}
+
+    .section{padding:26px 0;}
+    .section + .section{border-top:1px solid var(--line2);}
+
+    .grid-hero{display:grid; grid-template-columns: 1.15fr .85fr; gap:16px;}
+    @media(max-width:980px){.grid-hero{grid-template-columns:1fr;}}
+
+    .card{
+      border:1px solid var(--line);
+      background:var(--panel);
+      border-radius:18px;
+      padding:18px;
+      position:relative;
+      box-shadow: 0 10px 30px rgba(15,23,42,.06);
+    }
+
+    h1{margin:0 0 12px; font-size: clamp(24px, 3.2vw, 38px); line-height:1.18; color:var(--text);}
+    .p{margin:0; color:var(--muted); line-height:1.95; font-size:15px;}
+    .note{
+      margin-top:12px;
+      font-size:12px;
+      color:var(--muted);
+      line-height:1.8;
+      border-left:3px solid rgba(8,145,178,.45);
+      background:rgba(8,145,178,.06);
+      padding:10px 12px;
+      border-radius:12px;
+    }
+    .h2{margin:0 0 10px; font-size:22px; text-align:center; color:var(--text);}
+    .lead{margin:0; color:var(--muted); line-height:1.95; font-size:15px;}
+
+    .btnrow{margin-top:14px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;}
+
+    .small{
+      margin-top:10px;
+      font-size:12px;
+      color:var(--muted2);
+      line-height:1.75;
+      border-top:1px dashed rgba(15,23,42,.16);
+      padding-top:10px;
+    }
+
+    .cards{margin-top:14px; display:grid; grid-template-columns: repeat(4,1fr); gap:12px;}
+    @media(max-width:980px){.cards{grid-template-columns:repeat(2,1fr);}}
+    @media(max-width:560px){.cards{grid-template-columns:1fr;}}
+    .cards .item h3{margin:0 0 8px; font-size:15px; color:var(--text);}
+    .cards .item p{margin:0; color:var(--muted); line-height:1.8; font-size:13px;}
+
+    .steps{margin-top:14px; display:grid; grid-template-columns: 1fr 1fr 1fr; gap:12px;}
+    @media(max-width:980px){.steps{grid-template-columns:1fr;}}
+    .step{display:flex; gap:12px; align-items:flex-start;}
+    .num{
+      width:34px; height:34px; border-radius:12px;
+      display:flex; align-items:center; justify-content:center;
+      font-weight:900; color:#fff;
+      background:linear-gradient(135deg, rgba(8,145,178,.92), rgba(79,70,229,.92));
+      flex:0 0 auto;
+    }
+
+    .pricing{margin-top:14px; display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+    @media(max-width:980px){.pricing{grid-template-columns:1fr;}}
+    .price h3{margin:8px 0 10px; font-size:16px; color:var(--text);}
+    ul{margin:10px 0 0; padding-left:18px; color:var(--muted); line-height:1.9; font-size:13px;}
+
+    .trust ul{list-style:none; padding-left:0; margin:0;}
+    .trust li{margin:0 0 12px; color:var(--muted); line-height:1.9;}
+    .trust strong{color:var(--text);}
+
+    .faq{margin-top:14px; display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+    @media(max-width:980px){.faq{grid-template-columns:1fr;}}
+    .faq .q{display:block; font-weight:900; margin-bottom:8px; font-size:14px; color:var(--text);}
+    .faq .a{margin:0; color:var(--muted); line-height:1.9; font-size:13px;}
+
+    .legal h2{margin:0 0 10px; font-size:16px; text-align:left; color:var(--text);}
+
+    .global-footer{
+      margin-top:48px; padding:28px 16px;
+      border-top:1px solid var(--line);
+      text-align:center; font-size:14px;
+      color:var(--text);
+      background:#f8fafc;
+    }
+    .global-footer .copy{margin-top:12px; font-size:12px; color:rgba(15,23,42,.55);}
+    .global-footer a{color:var(--accent); text-decoration:none; white-space:nowrap; margin:0 10px;}
+    .global-footer a:hover{text-decoration:underline;}
+
+    .promo-line{display:flex; gap:10px; align-items:center; margin:6px 0 8px;}
+    .promo-tag{
+      display:inline-flex; align-items:center; justify-content:center;
+      padding:6px 10px; border-radius:999px;
+      font-weight:800; font-size:12px;
+      background:rgba(8,145,178,.12);
+      border:1px solid rgba(8,145,178,.28);
+      color:var(--text);
+      white-space:nowrap;
+    }
+    .promo-text{font-size:13px; color:var(--muted); font-weight:700; line-height:1.4;}
+
+    .amount-row{
+      display:flex; align-items:baseline; gap:8px;
+      flex-wrap:nowrap; white-space:nowrap;
+      margin-top:2px;
+    }
+    .amount-main{
+      font-size:34px;
+      font-weight:900;
+      letter-spacing:.2px;
+      color:var(--text);
+    }
+    .unit{font-size:12px; color:var(--muted); font-weight:700;}
+    .small-note{margin-top:8px; font-size:12px; line-height:1.75; color:var(--muted2);}
+
+    img{max-width:100%; height:auto;}
+
+    /* =========================================================
+       ✅ 关键：¥4,980 中间的横线（稳，不会被外部 CSS 覆盖）
+       - 默认：单横线（你现在就会生效）
+       - 如果想双横线：把 class 改成 "amount-main price-del double"
+       ========================================================= */
+    .price-del{
+      position:relative !important;
+      display:inline-block !important;
+      line-height:1.05 !important;
+    }
+    .price-del::after{
+      content:"" !important;
+      position:absolute !important;
+      left:-2px !important;
+      right:-2px !important;
+      top:50% !important;
+      height:2px !important;
+      background:rgba(15,23,42,.55) !important;
+      transform:translateY(-50%) !important;
+      pointer-events:none !important;
+      z-index:2 !important;
+    }
+    /* 双横线（可选） */
+    .price-del.double::before{
+      content:"" !important;
+      position:absolute !important;
+      left:-2px !important;
+      right:-2px !important;
+      top:62% !important;
+      height:2px !important;
+      background:rgba(15,23,42,.55) !important;
+      transform:translateY(-50%) !important;
+      pointer-events:none !important;
+      z-index:2 !important;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="topbar">
+    <div class="container">
+      <div class="topbar-inner">
+        <div class="brand">
+          <img src="data:image/svg+xml,%3csvg%20width='32'%20height='32'%20viewBox='0%200%2032%2032'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3crect%20width='32'%20height='32'%20rx='8'%20fill='%230F172A'/%3e%3crect%20x='8'%20y='18'%20width='3'%20height='6'%20rx='1.5'%20fill='white'/%3e%3crect%20x='13'%20y='14'%20width='3'%20height='10'%20rx='1.5'%20fill='white'/%3e%3crect%20x='18'%20y='10'%20width='3'%20height='14'%20rx='1.5'%20fill='white'/%3e%3cpath%20d='M7%2016L12%2011L18%2014L25%207'%20stroke='%2338BDF8'%20stroke-width='2'%20stroke-linecap='round'%20stroke-linejoin='round'/%3e%3c/svg%3e"
+            alt="データトレンド・ラボ Logo" width="32" height="32">
+          <span>データトレンド・ラボ</span>
+          <span class="badge">AIによる市場データ可視化支援</span>
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end;">
+          <a class="cta secondary" href="#pricing">料金プラン</a>
+          <a class="cta secondary" href="#faq">FAQ</a>
+          <a class="cta" href="CCCCCCCCCC" data-jump="1">相談・お問い合わせ（外部へ移動）</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <main class="container">
+
+    <section class="section" id="top">
+      <div class="grid-hero">
+        <div class="card">
+          <h1>AIが市場データの要点を整理。<br>情報リサーチを、意思決定のために使いやすく。</h1>
+
+          <p class="p">
+            膨大な公開情報をAIが構造化・可視化し、リサーチ工数の削減を支援します。データに基づいた判断材料の整理を、テクノロジーでサポートします。※投資助言を目的としない、中立的な情報整理・分析支援ツールです。
+          </p>
+
+          <div class="btnrow">
+            <a class="cta secondary" href="#pricing">料金を見る</a>
+            <a class="cta secondary" href="#features">主な機能</a>
+            <a class="cta secondary" href="#flow">ご利用の流れ</a>
+          </div>
+
+          <div class="note">
+            ※本サービスは投資助言ではありません。収益や成果を保証するものではありません。最終判断はご自身の責任で行ってください。
+          </div>
+
+          <div class="small" style="border-top:none; padding-top:0;">
+            ※外部サービス（LINE 等）へ移動する場合があります。内容をご確認のうえご利用ください。
+          </div>
+        </div>
+
+        <div class="card">
+          <img src="assets/images/aijqr.jpeg" alt="AI Data Analysis Illustration" style="max-width:100%; height:auto; border-radius:14px; border:1px solid rgba(15,23,42,.10);">
+          <div class="small" style="margin-top:12px;">
+            本ページの内容は情報提供・整理を目的としたものであり、投資判断の結果を保証するものではありません。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="about">
+      <h2 class="h2">膨大な市場データを「整理しやすい形」へ</h2>
+      <p class="lead">データトレンド・ラボは、複雑な公開市場データをAIが自動で収集・構造化し、直感的に活用できる形へ整理することを支援するプラットフォームです。</p>
+      <p class="lead" style="margin-top:10px;">専門家レベルのリサーチを、より身近に。AIによる要約とトレンド分類により、情報収集の工数を削減しながら、客観的なデータに基づく判断材料の整理を支援します。</p>
+    </section>
+
+    <section class="section" id="features">
+      <h2 class="h2">主な機能</h2>
+
+      <div class="cards">
+        <div class="card item">
+          <h3>データ自動収集・分類</h3>
+          <p>適時開示情報や公開レポートをAIが自動取得し、業種やトピックごとに整理します。</p>
+        </div>
+        <div class="card item">
+          <h3>トレンド可視化</h3>
+          <p>市場全体のセンチメントや特定ワードの出現頻度を、時系列グラフで直感的に表示します。</p>
+        </div>
+        <div class="card item">
+          <h3>AIレポート要約</h3>
+          <p>膨大な公開資料から、主要な数値や動向をテキスト形式で簡潔にまとめます。</p>
+        </div>
+        <div class="card item">
+          <h3>カスタムアラート</h3>
+          <p>特定のキーワードや数値の変化を検知した際、通知を受け取れます。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="flow">
+      <h2 class="h2">ご利用の流れ</h2>
+      <div class="steps">
+        <div class="card step">
+          <div class="num">1</div>
+          <div>
+            <h3 style="margin:0 0 6px; font-size:15px; color:var(--text);">登録不要・すぐに利用開始</h3>
+            <p style="margin:0; color:var(--muted); line-height:1.8; font-size:13px;">面倒なアカウント登録や金融口座の連携は不要です。お問い合わせいただくだけで、ご利用環境をご案内します。</p>
+          </div>
+        </div>
+        <div class="card step">
+          <div class="num">2</div>
+          <div>
+            <h3 style="margin:0 0 6px; font-size:15px; color:var(--text);">分析対象の選択</h3>
+            <p style="margin:0; color:var(--muted); line-height:1.8; font-size:13px;">気になる業種や市場、公開データソースをキーワードで選択します。</p>
+          </div>
+        </div>
+        <div class="card step">
+          <div class="num">3</div>
+          <div>
+            <h3 style="margin:0 0 6px; font-size:15px; color:var(--text);">可視化レポートの閲覧</h3>
+            <p style="margin:0; color:var(--muted); line-height:1.8; font-size:13px;">AIが生成した構造化データをダッシュボードで確認できます。CSV出力も可能です。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="pricing">
+      <h2 class="h2">料金プラン</h2>
+
+      <div class="pricing">
+        <div class="card price">
+          <h3>無料プラン</h3>
+          <div class="amount-row">
+            <span class="amount-main">¥0</span><span class="unit">/月</span>
+          </div>
+
+          <ul>
+            <li>✓ 公開情報の閲覧（一部制限）</li>
+            <li>✓ 月間10回までのAI要約</li>
+            <li>✓ 基本ダッシュボード利用</li>
+          </ul>
+
+          <div class="btnrow">
+            <a class="cta" href="CCCCCCCCCC" data-jump="1">相談・お問い合わせ（外部へ移動）</a>
+            <a class="cta secondary" href="#faq">よくある質問</a>
+          </div>
+
+          <div class="small">
+            ※投資助言ではありません。収益保証はありません。最終判断はご自身の責任で行ってください。
+          </div>
+        </div>
+
+        <div class="card price">
+          <div class="promo-line">
+            <span class="promo-tag">おすすめ</span>
+            <span class="promo-text">特典あり（条件あり）</span>
+          </div>
+
+          <h3>スタンダードプラン</h3>
+
+          <!-- ✅ 单横线：现在就会生效 -->
+          <div class="amount-row">
+            <span class="amount-main price-del double">¥4,980</span><span class="unit">/月</span>
+          </div>
+
+          <!-- ✅ 如果你要“双横线”，把上面那行改成：
+               <span class="amount-main price-del double">¥4,980</span>
+          -->
+
+          <div class="small-note">
+            ※提供条件・適用範囲はお問い合わせ時にご案内します。
+          </div>
+
+          <ul>
+            <li>✓ 全ての公開データの分析</li>
+            <li>✓ AI要約・レポート作成（提供範囲はプランにより異なります）</li>
+            <li>✓ トレンド可視化グラフ</li>
+            <li>✓ CSVデータエクスポート</li>
+          </ul>
+
+          <div class="btnrow">
+            <a class="cta" href="CCCCCCCCCC" data-jump="1">相談・お問い合わせ（外部へ移動）</a>
+            <a class="cta secondary" href="#top">ページ上部へ</a>
+          </div>
+
+          <div class="small">
+            ※投資助言ではありません。収益保証はありません。最終判断はご自身の責任で行ってください。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="trust">
+      <h2 class="h2">安心・安全への取り組み</h2>
+
+      <div class="card trust">
+        <ul>
+          <li>🛡️ <strong>非投資助言：</strong> 個別の銘柄推奨や売買の指示は行いません。</li>
+          <li>🛡️ <strong>証券口座連携不要：</strong> あなたの資産にアクセスすることはありません。</li>
+          <li>🛡️ <strong>透明性：</strong> データソースはすべて公的に公開されている情報です。</li>
+          <li>🛡️ <strong>セキュリティ：</strong> 通信は暗号化され、個人情報は適切に保護されます。</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <h2 class="h2">よくあるご質問</h2>
+
+      <div class="faq">
+        <div class="card">
+          <span class="q">Q1. これは投資助言（アドバイス）ですか？</span>
+          <p class="a">A1. いいえ、投資助言ではありません。本ツールは公開情報の整理と可視化を支援するソフトウェアであり、特定の投資行動を推奨するものではありません。</p>
+        </div>
+        <div class="card">
+          <span class="q">Q2. このツールから直接取引はできますか？</span>
+          <p class="a">A2. できません。証券会社等との連携機能は有しておらず、情報の閲覧および分析のみにご利用いただけます。</p>
+        </div>
+        <div class="card">
+          <span class="q">Q3. 利益や収益は保証されますか？</span>
+          <p class="a">A3. 保証しません。分析結果は過去の公開データに基づく情報整理であり、将来的な成果を約束するものではありません。投資判断は自己責任で行ってください。</p>
+        </div>
+        <div class="card">
+          <span class="q">Q4. データの出所はどこですか？</span>
+          <p class="a">A4. 各取引所、金融庁のEDINET、企業のIRサイト等で公開されている公式情報のみを収集・利用しています。</p>
+        </div>
+        <div class="card">
+          <span class="q">Q5. 利用に個人の金融口座情報の入力は必要ですか？</span>
+          <p class="a">A5. 不要です。証券口座番号やパスワードを伺うことは一切ありません。</p>
+        </div>
+        <div class="card">
+          <span class="q">Q6. 投資初心者でも使えますか？</span>
+          <p class="a">A6. はい。難しいデータをグラフや短い文章で要約するため、情報の全体像を把握する学習用途にも適しています。</p>
+        </div>
+        <div class="card">
+          <span class="q">Q7. 解約はいつでも可能ですか？</span>
+          <p class="a">A7. はい。管理画面よりいつでも解約手続きが可能です。最低利用期間等の縛りはありません。</p>
+        </div>
+        <div class="card">
+          <span class="q">お問い合わせ</span>
+          <p class="a">ご不明点があれば、料金プラン内の「相談・お問い合わせ（外部へ移動）」よりご連絡ください。※本サービスは投資助言ではありません。収益や成果を保証するものではありません。最終判断はご自身の責任で行ってください。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="card legal">
+        <h2>免責事項（必ずお読みください）</h2>
+        <p style="margin:0; color:var(--muted); line-height:1.9; font-size:13px;">
+          データトレンド・ラボ（以下「本サービス」）で提供される情報は、信頼できると判断した公開情報に基づき作成されていますが、その正確性・完全性・有用性を保証するものではありません。
+          本サービスは投資判断の参考となる情報提供を目的としており、投資の勧誘や助言を目的としたものではありません。投資に関する最終決定は、利用者ご自身の判断と責任において行ってください。
+          本サービスの利用により生じたいかなる損害についても、運営者は一切の責任を負いません。
+        </p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="card legal">
+        <h2>プライバシーポリシー</h2>
+        <div style="color:var(--muted); line-height:1.9; font-size:13px;">
+          <p style="margin:0 0 8px;">1. 個人情報の収集：本サービスは、お問い合わせ対応等のためにメールアドレス等の情報を取得する場合があります。</p>
+          <p style="margin:0 0 8px;">2. 利用目的：サービス提供、お問い合わせ対応、品質改善のための分析に利用します。</p>
+          <p style="margin:0 0 8px;">3. 第三者提供：法令に基づく場合を除き、同意なく第三者に個人情報を提供しません。</p>
+          <p style="margin:0 0 8px;">4. 安全管理：漏えい・滅失・毀損の防止のため、適切な安全管理措置を講じます。</p>
+          <p style="margin:0;">5. お問い合わせ：下部に記載の連絡先までご連絡ください。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" style="padding-bottom: 10px;">
+      <div class="card legal">
+        <h2>利用規約</h2>
+        <div style="color:var(--muted); line-height:1.9; font-size:13px;">
+          <p style="margin:0 0 8px;">第1条（目的）：本規約は、データトレンド・ラボが提供するサービスの利用条件を定めるものです。</p>
+          <p style="margin:0 0 8px;">第2条（禁止事項）：不正アクセス、データ改ざん、転売、法令に違反する行為を禁止します。</p>
+          <p style="margin:0 0 8px;">第3条（サービスの停止）：メンテナンス等の理由により、予告なくサービスを一時停止することがあります。</p>
+          <p style="margin:0 0 8px;">第4条（責任制限）：本サービスは現状有姿で提供され、動作の完全性を保証するものではありません。</p>
+          <p style="margin:0;">第5条（準拠法）：本規約は日本法に準拠し、解釈されるものとします。</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="global-footer">
+    <div class="op" style="line-height:1.7; color:var(--text);">
+      <div><strong style="color:var(--text);">運営者情報</strong></div>
+      <div>会社名：ADVICH GROUP LIMITED（運営：ADVICH GROUP LIMITED）</div>
+      <div>所在地：東京都千代田区丸の内２－７－３　東京ビルディング</div>
+      <div>
+        連絡先：
+        <a data-mailto="1" href="#">support@VVVVVVVV</a>
+      </div>
+    </div>
+
+    <div class="links" style="margin-top:10px;">
+      <a href="#" data-site-path="privacy.html">プライバシーポリシー</a> |
+      <a href="#" data-site-path="terms.html">利用規約</a> |
+      <a href="#" data-site-path="disclaimer.html">免責事項</a> |
+      <a href="#" data-site-path="tokusyo.html">特定商取引法</a> |
+      <a href="#" data-site-path="contact.html">お問い合わせ</a>
+    </div>
+
+    <div class="copy">
+      © 2026 ADVICH GROUP LIMITED. All Rights Reserved.
+    </div>
+  </footer>
+
+</body>
+</html>
